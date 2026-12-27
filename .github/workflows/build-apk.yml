@@ -42,6 +42,8 @@ jobs:
           cp builder-src/MainActivity.java app/src/main/java/com/tunacan/htmlapk/MainActivity.java
           cp builder-src/AndroidManifest.xml app/src/main/AndroidManifest.xml
           cp builder-src/app_name.xml app/src/main/res/values/app_name.xml
+          mkdir -p app/src/main/res/drawable-nodpi
+          cp icon.png app/src/main/res/drawable-nodpi/tunacan_icon.png
       - name: Prepare selected HTML project
         env:
           INPUT_ZIP: ${{ github.event.inputs.project_zip || 'TunaCan_HTML_APK_Yeni_Kod.zip' }}
