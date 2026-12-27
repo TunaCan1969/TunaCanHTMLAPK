@@ -1,0 +1,46 @@
+name: Build TunaCan HTML APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract uploaded project ZIP
+        run: |
+          ZIP_FILE="$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)"
+          if [ -n "$ZIP_FILE" ]; then
+            mkdir -p /tmp/tunacan-src
+            unzip -oq "$ZIP_FILE" -d /tmp/tunacan-src
+            SRC="$(find /tmp/tunacan-src -name settings.gradle -o -name settings.gradle.kts | head -n 1)"
+            if [ -n "$SRC" ]; then
+              ROOT="$(dirname "$SRC")"
+              cp -a "$ROOT"/. .
+            fi
+          fi
+          chmod +x ./gradlew
+          test -f settings.gradle || test -f settings.gradle.kts
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TunaCan-HTML-APK
+          path: app/build/outputs/apk/debug/*.apk
