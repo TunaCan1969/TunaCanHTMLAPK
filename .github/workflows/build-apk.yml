@@ -30,7 +30,7 @@ jobs:
           INDEX="$(find /tmp/html-project -type f -iname index.html | head -n 1)"
           if [ -z "$INDEX" ]; then echo 'ZIP içinde index.html bulunamadı'; exit 1; fi
           ROOT="$(dirname "$INDEX")"
-          cp -a "$ROOT"/. app/src/main/assets/
+          cp -a "$ROOT"/. app/src/main/assets/\n          mkdir -p app/src/main/java/com/tunacan/htmlapk app/src/main/res/values\n          cp builder-src/MainActivity.java app/src/main/java/com/tunacan/htmlapk/MainActivity.java\n          cp builder-src/AndroidManifest.xml app/src/main/AndroidManifest.xml\n          cp builder-src/app_name.xml app/src/main/res/values/app_name.xml\n          chmod +x ./gradlew
           NAME="${{ inputs.app_name }}"
           NAME_ESCAPED=$(printf '%s' "$NAME" | sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g')
           cat > app/src/main/res/values/app_name.xml <<EOF
