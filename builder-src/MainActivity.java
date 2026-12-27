@@ -38,12 +38,34 @@ public class MainActivity extends Activity {
     try{
       say("ZIP okunuyor…"); ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream in=getContentResolver().openInputStream(selected)){byte[] b=new byte[8192];int n;while((n=in.read(b))>0)bytes.write(b,0,n);}
       String b64=android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP);
+      String zipPath="incoming/project-"+System.currentTimeMillis()+".zip";
       say("Proje GitHub'a yükleniyor…"); JSONObject upload=new JSONObject();upload.put("message","TunaCan HTML project upload");upload.put("content",b64);
-      api("/repos/"+owner+"/"+repo+"/contents/incoming/project.zip","PUT",upload);
-      JSONObject inputs=new JSONObject();inputs.put("ref","main");JSONObject inps=new JSONObject();inps.put("project_zip","incoming/project.zip");inps.put("app_name",appName.getText().toString().trim());inputs.put("inputs",inps);
+      api("/repos/"+owner+"/"+repo+"/contents/"+zipPath,"PUT",upload);
+      long started=System.currentTimeMillis();
+      JSONObject inputs=new JSONObject();inputs.put("ref","main");JSONObject inps=new JSONObject();inps.put("project_zip",zipPath);inps.put("app_name",appName.getText().toString().trim());inputs.put("inputs",inps);
       say("Bulut derlemesi başlatılıyor…");api("/repos/"+owner+"/"+repo+"/actions/workflows/"+workflow+"/dispatches","POST",inputs);
       Thread.sleep(5000); String runJson="";
-      for(int k=0;k<90;k++){runJson=api("/repos/"+owner+"/"+repo+"/actions/runs?branch=main&per_page=5","GET",null);JSONArray a=new JSONObject(runJson).getJSONArray("workflow_runs");if(a.length()>0){JSONObject run=a.getJSONObject(0);String status=run.getString("status");if(status.equals("completed")){if(!run.optString("conclusion").equals("success"))throw new Exception("Derleme başarısız. GitHub Actions günlüklerini kontrol edin.");long id=run.getLong("id");String arts=api("/repos/"+owner+"/"+repo+"/actions/runs/"+id+"/artifacts","GET",null);JSONArray aa=new JSONObject(arts).getJSONArray("artifacts");if(aa.length()==0)throw new Exception("APK çıktısı bulunamadı.");long aid=aa.getJSONObject(0).getLong("id");download(aid);return;}}say("Derleniyor… ("+(k+1)+"/90)");Thread.sleep(5000);}
+      for(int k=0;k<90;k++){
+        runJson=api("/repos/"+owner+"/"+repo+"/actions/runs?branch=main&per_page=10","GET",null);
+        JSONArray a=new JSONObject(runJson).getJSONArray("workflow_runs"); JSONObject run=null;
+        for(int q=0;q<a.length();q++){
+          JSONObject candidate=a.getJSONObject(q);
+          if(!candidate.optString("event").equals("workflow_dispatch")) continue;
+          String created=candidate.optString("created_at","");
+          java.text.SimpleDateFormat df=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",java.util.Locale.US);
+          df.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+          if(!created.isEmpty() && df.parse(created).getTime()>=started-10000){run=candidate;break;}
+        }
+        if(run!=null && run.getString("status").equals("completed")){
+          if(!run.optString("conclusion").equals("success")) throw new Exception("Derleme başarısız. GitHub Actions günlüklerini kontrol edin.");
+          long id=run.getLong("id");
+          String arts=api("/repos/"+owner+"/"+repo+"/actions/runs/"+id+"/artifacts","GET",null);
+          JSONArray aa=new JSONObject(arts).getJSONArray("artifacts");
+          if(aa.length()==0) throw new Exception("APK çıktısı bulunamadı.");
+          download(aa.getJSONObject(0).getLong("id")); return;
+        }
+        say("Derleniyor… ("+(k+1)+"/90)"); Thread.sleep(5000);
+      }
       throw new Exception("Derleme zaman aşımına uğradı. GitHub Actions sayfasını kontrol edin.");
     }catch(Exception e){say("Hata: "+e.getMessage());}
   }
