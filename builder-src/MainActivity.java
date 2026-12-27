@@ -1,0 +1,56 @@
+package com.tunacan.htmlapk;
+
+import android.app.*;
+import android.os.*;
+import android.content.*;
+import android.net.Uri;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import org.json.*;
+
+public class MainActivity extends Activity {
+  EditText token, appName;
+  TextView status;
+  Uri selected;
+  static final int PICK=41;
+  final String owner="TunaCan1969", repo="TunaCanHTMLAPK", workflow="build-apk.yml";
+  public void onCreate(Bundle b){ super.onCreate(b);
+    LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(32,36,32,24);
+    TextView title=new TextView(this); title.setText("TunaCan HTML APK Üretici"); title.setTextSize(24); title.setGravity(17); root.addView(title);
+    TextView info=new TextView(this); info.setText("HTML/CSS/JS projenizi ZIP olarak seçin. GitHub erişim anahtarınızla gerçek APK derleyin."); info.setTextSize(15); root.addView(info);
+    appName=new EditText(this); appName.setHint("Üretilecek uygulamanın adı"); appName.setText("TunaCan Uygulamam"); root.addView(appName);
+    token=new EditText(this); token.setHint("GitHub token (repo + actions izinleri)"); token.setInputType(129); root.addView(token);
+    Button pick=new Button(this); pick.setText("HTML PROJESİ ZIP SEÇ"); root.addView(pick); pick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("application/zip");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK);});
+    Button go=new Button(this); go.setText("APK OLUŞTUR"); root.addView(go); go.setOnClickListener(v->{if(selected==null){say("Önce ZIP dosyası seçin.");return;} if(token.getText().toString().trim().isEmpty()){say("GitHub token gerekli.");return;} new Thread(()->build()).start();});
+    status=new TextView(this); status.setText("Hazır."); status.setTextSize(14); root.addView(status); setContentView(root);
+  }
+  void say(String s){runOnUiThread(()->status.setText(s));}
+  public void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==PICK&&c==RESULT_OK&&d!=null){selected=d.getData();say("ZIP seçildi: "+selected.getLastPathSegment());}}
+  String api(String path,String method,JSONObject body)throws Exception{
+    URL u=new URL("https://api.github.com"+path); HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setRequestMethod(method);c.setRequestProperty("Authorization","Bearer "+token.getText().toString().trim());c.setRequestProperty("Accept","application/vnd.github+json");c.setRequestProperty("X-GitHub-Api-Version","2022-11-28");
+    if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}}
+    int code=c.getResponseCode();InputStream in=code<400?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)out.write(buf,0,n);String s=out.toString("UTF-8");if(code>=400)throw new Exception("GitHub "+code+": "+s);return s;
+  }
+  void build(){
+    try{
+      say("ZIP okunuyor…"); ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream in=getContentResolver().openInputStream(selected)){byte[] b=new byte[8192];int n;while((n=in.read(b))>0)bytes.write(b,0,n);}
+      String b64=android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP);
+      say("Proje GitHub'a yükleniyor…"); JSONObject upload=new JSONObject();upload.put("message","TunaCan HTML project upload");upload.put("content",b64);
+      api("/repos/"+owner+"/"+repo+"/contents/incoming/project.zip","PUT",upload);
+      JSONObject inputs=new JSONObject();inputs.put("ref","main");JSONObject inps=new JSONObject();inps.put("project_zip","incoming/project.zip");inps.put("app_name",appName.getText().toString().trim());inputs.put("inputs",inps);
+      say("Bulut derlemesi başlatılıyor…");api("/repos/"+owner+"/"+repo+"/actions/workflows/"+workflow+"/dispatches","POST",inputs);
+      Thread.sleep(5000); String runJson="";
+      for(int k=0;k<90;k++){runJson=api("/repos/"+owner+"/"+repo+"/actions/runs?branch=main&per_page=5","GET",null);JSONArray a=new JSONObject(runJson).getJSONArray("workflow_runs");if(a.length()>0){JSONObject run=a.getJSONObject(0);String status=run.getString("status");if(status.equals("completed")){if(!run.optString("conclusion").equals("success"))throw new Exception("Derleme başarısız. GitHub Actions günlüklerini kontrol edin.");long id=run.getLong("id");String arts=api("/repos/"+owner+"/"+repo+"/actions/runs/"+id+"/artifacts","GET",null);JSONArray aa=new JSONObject(arts).getJSONArray("artifacts");if(aa.length()==0)throw new Exception("APK çıktısı bulunamadı.");long aid=aa.getJSONObject(0).getLong("id");download(aid);return;}}say("Derleniyor… ("+(k+1)+"/90)");Thread.sleep(5000);}
+      throw new Exception("Derleme zaman aşımına uğradı. GitHub Actions sayfasını kontrol edin.");
+    }catch(Exception e){say("Hata: "+e.getMessage());}
+  }
+  void download(long id)throws Exception{
+    say("APK indiriliyor…"); URL u=new URL("https://api.github.com/repos/"+owner+"/"+repo+"/actions/artifacts/"+id+"/zip");HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setRequestProperty("Authorization","Bearer "+token.getText().toString().trim());c.setInstanceFollowRedirects(true);InputStream in=c.getInputStream();
+    File f=new File(getExternalFilesDir(null),"TunaCan-APK-artifact.zip");try(FileOutputStream o=new FileOutputStream(f)){byte[] b=new byte[8192];int n;while((n=in.read(b))>0)o.write(b,0,n);}
+    java.util.zip.ZipInputStream zi=new java.util.zip.ZipInputStream(new FileInputStream(f));java.util.zip.ZipEntry e;File apk=null;while((e=zi.getNextEntry())!=null){if(e.getName().endsWith(".apk")){apk=new File(getExternalFilesDir(null),"TunaCan-Generated.apk");try(FileOutputStream o=new FileOutputStream(apk)){byte[] b=new byte[8192];int n;while((n=zi.read(b))>0)o.write(b,0,n);}break;}}zi.close();if(apk==null)throw new Exception("İndirilen pakette APK bulunamadı.");
+    runOnUiThread(()->{status.setText("APK hazır: "+apk.getAbsolutePath());Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(Uri.fromFile(apk),"application/vnd.android.package-archive");i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_GRANT_READ_URI_PERMISSION);try{startActivity(i);}catch(Exception ex){}});
+  }
+}
