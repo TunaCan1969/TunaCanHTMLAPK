@@ -49,8 +49,14 @@ public class MainActivity extends Activity {
   }
   void download(long id)throws Exception{
     say("APK indiriliyor…"); URL u=new URL("https://api.github.com/repos/"+owner+"/"+repo+"/actions/artifacts/"+id+"/zip");HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setRequestProperty("Authorization","Bearer "+token.getText().toString().trim());c.setInstanceFollowRedirects(true);InputStream in=c.getInputStream();
-    File f=new File(getExternalFilesDir(null),"TunaCan-APK-artifact.zip");try(FileOutputStream o=new FileOutputStream(f)){byte[] b=new byte[8192];int n;while((n=in.read(b))>0)o.write(b,0,n);}
+    File f=new File(getCacheDir(),"TunaCan-APK-artifact.zip");try(FileOutputStream o=new FileOutputStream(f)){byte[] b=new byte[8192];int n;while((n=in.read(b))>0)o.write(b,0,n);}
     java.util.zip.ZipInputStream zi=new java.util.zip.ZipInputStream(new FileInputStream(f));java.util.zip.ZipEntry e;File apk=null;while((e=zi.getNextEntry())!=null){if(e.getName().endsWith(".apk")){apk=new File(getExternalFilesDir(null),"TunaCan-Generated.apk");try(FileOutputStream o=new FileOutputStream(apk)){byte[] b=new byte[8192];int n;while((n=zi.read(b))>0)o.write(b,0,n);}break;}}zi.close();if(apk==null)throw new Exception("İndirilen pakette APK bulunamadı.");
-    runOnUiThread(()->{status.setText("APK hazır: "+apk.getAbsolutePath());Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(Uri.fromFile(apk),"application/vnd.android.package-archive");i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_GRANT_READ_URI_PERMISSION);try{startActivity(i);}catch(Exception ex){}});
+    if(android.os.Build.VERSION.SDK_INT>=29){
+      android.content.ContentValues values=new android.content.ContentValues(); values.put(android.provider.MediaStore.Downloads.DISPLAY_NAME,"TunaCan-Generated.apk"); values.put(android.provider.MediaStore.Downloads.MIME_TYPE,"application/vnd.android.package-archive");
+      Uri dest=getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+      try(InputStream src=new FileInputStream(apk);OutputStream out=getContentResolver().openOutputStream(dest)){byte[] buf=new byte[8192];int n;while((n=src.read(buf))>0)out.write(buf,0,n);}
+      final Uri installUri=dest;
+      runOnUiThread(()->{status.setText("APK hazır. İndirilenler klasörüne kaydedildi.");Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(installUri,"application/vnd.android.package-archive");i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_GRANT_READ_URI_PERMISSION);try{startActivity(i);}catch(Exception ex){}});
+    } else { final File finalApk=apk; runOnUiThread(()->status.setText("APK hazır: "+finalApk.getAbsolutePath())); }
   }
 }
