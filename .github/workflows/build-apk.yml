@@ -1,11 +1,16 @@
 name: TunaCan HTML APK Builder
 on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "builder-src/**"
+      - ".github/workflows/build-apk.yml"
   workflow_dispatch:
     inputs:
       project_zip:
-        description: 'Yüklenecek HTML ZIP dosyasının depo yolu'
+        description: 'HTML/CSS/JS ZIP dosyasının depo yolu'
         required: true
-        default: 'incoming/project.zip'
+        default: 'TunaCan_HTML_APK_Yeni_Kod.zip'
       app_name:
         description: 'Üretilecek uygulamanın adı'
         required: true
@@ -22,17 +27,34 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Prepare HTML project
+      - name: Restore Android project template
         run: |
-          test -f "${{ inputs.project_zip }}"
+          mkdir -p /tmp/android-template
+          unzip -oq TunaCan_HTML_APK_Yeni_Kod.zip -d /tmp/android-template
+          SETTINGS="$(find /tmp/android-template -type f -name settings.gradle | head -n 1)"
+          test -n "$SETTINGS"
+          ROOT="$(dirname "$SETTINGS")"
+          cp -a "$ROOT"/. .
+          chmod +x ./gradlew
+      - name: Apply TunaCan builder app sources
+        run: |
+          mkdir -p app/src/main/java/com/tunacan/htmlapk app/src/main/res/values
+          cp builder-src/MainActivity.java app/src/main/java/com/tunacan/htmlapk/MainActivity.java
+          cp builder-src/AndroidManifest.xml app/src/main/AndroidManifest.xml
+          cp builder-src/app_name.xml app/src/main/res/values/app_name.xml
+      - name: Prepare selected HTML project
+        env:
+          INPUT_ZIP: ${{ github.event.inputs.project_zip || 'TunaCan_HTML_APK_Yeni_Kod.zip' }}
+          INPUT_NAME: ${{ github.event.inputs.app_name || 'TunaCan HTML' }}
+        run: |
           mkdir -p /tmp/html-project app/src/main/assets
-          unzip -oq "${{ inputs.project_zip }}" -d /tmp/html-project
+          unzip -oq "$INPUT_ZIP" -d /tmp/html-project
           INDEX="$(find /tmp/html-project -type f -iname index.html | head -n 1)"
           if [ -z "$INDEX" ]; then echo 'ZIP içinde index.html bulunamadı'; exit 1; fi
           ROOT="$(dirname "$INDEX")"
-          cp -a "$ROOT"/. app/src/main/assets/\n          mkdir -p app/src/main/java/com/tunacan/htmlapk app/src/main/res/values\n          cp builder-src/MainActivity.java app/src/main/java/com/tunacan/htmlapk/MainActivity.java\n          cp builder-src/AndroidManifest.xml app/src/main/AndroidManifest.xml\n          cp builder-src/app_name.xml app/src/main/res/values/app_name.xml\n          chmod +x ./gradlew
-          NAME="${{ inputs.app_name }}"
-          NAME_ESCAPED=$(printf '%s' "$NAME" | sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g')
+          rm -rf app/src/main/assets/*
+          cp -a "$ROOT"/. app/src/main/assets/
+          NAME_ESCAPED=$(printf '%s' "$INPUT_NAME" | sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g')
           cat > app/src/main/res/values/app_name.xml <<EOF
           <resources><string name="app_name">$NAME_ESCAPED</string></resources>
           EOF
