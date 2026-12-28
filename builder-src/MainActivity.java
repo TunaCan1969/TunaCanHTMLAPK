@@ -81,18 +81,22 @@ public class MainActivity extends Activity {
   }
   void say(String s){runOnUiThread(()->status.setText(s));}
   String detectProjectName(Uri uri){
+    String zipName="";
+    try(android.database.Cursor cur=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
+      if(cur!=null && cur.moveToFirst()) zipName=cur.getString(0);
+    }catch(Exception ignored){}
+    if(zipName.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) zipName=zipName.substring(0,zipName.length()-4);
     try(InputStream raw=getContentResolver().openInputStream(uri); java.util.zip.ZipInputStream zis=new java.util.zip.ZipInputStream(raw)){
       java.util.zip.ZipEntry entry;
       while((entry=zis.getNextEntry())!=null){
         if(!entry.isDirectory() && entry.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".html")){
           String file=entry.getName().substring(entry.getName().lastIndexOf('/')+1);
           String name=file.replaceFirst("(?i)\\.html$","");
-          if(name.equalsIgnoreCase("index")) return "";
-          return name.replace('_',' ').replace('-',' ').trim();
+          if(!name.isEmpty() && !name.equalsIgnoreCase("index")) return name.replace('_',' ').replace('-',' ').trim();
         }
       }
     }catch(Exception ignored){}
-    return "";
+    return zipName.replace('_',' ').replace('-',' ').trim();
   }
   public void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==PICK&&c==RESULT_OK&&d!=null){selected=d.getData();String detected=detectProjectName(selected);if(!detected.isEmpty()){appName.setText(detected);say("ZIP seçildi. Uygulama adı otomatik alındı: "+detected);}else say("ZIP seçildi: "+selected.getLastPathSegment());}}
   String api(String path,String method,JSONObject body)throws Exception{
