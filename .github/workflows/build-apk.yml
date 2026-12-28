@@ -38,6 +38,7 @@ jobs:
           cp -a "$ROOT"/. .
           chmod +x ./gradlew
       - name: Apply TunaCan builder app sources
+        if: github.event_name != 'workflow_dispatch'
         run: |
           mkdir -p app/src/main/java/com/tunacan/htmlapk app/src/main/res/values
           cp builder-src/MainActivity.java app/src/main/java/com/tunacan/htmlapk/MainActivity.java
