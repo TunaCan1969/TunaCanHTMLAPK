@@ -138,7 +138,7 @@ public class MainActivity extends Activity {
   void download(long id)throws Exception{
     say("APK indiriliyor…"); URL u=new URL("https://api.github.com/repos/"+owner+"/"+repo+"/actions/artifacts/"+id+"/zip");HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setRequestProperty("Authorization","Bearer "+token.getText().toString().trim());c.setInstanceFollowRedirects(true);InputStream in=c.getInputStream();
     File f=new File(getCacheDir(),"TunaCan-APK-artifact.zip");try(FileOutputStream o=new FileOutputStream(f)){byte[] b=new byte[8192];int n;while((n=in.read(b))>0)o.write(b,0,n);}
-    String projectName=appName.getText().toString().trim().replaceAll("[^\\p{L}\\p{N}._-]", "_"); if(projectName.isEmpty()) projectName="Uygulamam"; final String apkFileName=projectName+".apk";
+    String projectName=appName.getText().toString().trim().replaceAll("[\\\\/:*?\\\"<>|]", "_"); if(projectName.isEmpty()) projectName="Uygulamam"; final String apkFileName=projectName+".apk";
     java.util.zip.ZipInputStream zi=new java.util.zip.ZipInputStream(new FileInputStream(f));java.util.zip.ZipEntry e;File apk=null;while((e=zi.getNextEntry())!=null){if(e.getName().endsWith(".apk")){apk=new File(getExternalFilesDir(null),apkFileName);try(FileOutputStream o=new FileOutputStream(apk)){byte[] b=new byte[8192];int n;while((n=zi.read(b))>0)o.write(b,0,n);}break;}}zi.close();if(apk==null)throw new Exception("İndirilen pakette APK bulunamadı.");
     if(android.os.Build.VERSION.SDK_INT>=29){
       android.content.ContentValues values=new android.content.ContentValues(); values.put(android.provider.MediaStore.Downloads.DISPLAY_NAME,apkFileName); values.put(android.provider.MediaStore.Downloads.MIME_TYPE,"application/vnd.android.package-archive");
