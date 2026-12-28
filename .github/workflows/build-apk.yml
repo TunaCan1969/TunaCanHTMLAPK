@@ -76,6 +76,7 @@ jobs:
             if [ -n "$FOUND" ]; then PROJECT_ICON="$FOUND"; break; fi
           done
           if [ -n "$PROJECT_ICON" ]; then
+            mkdir -p app/src/main/res/drawable-nodpi
             cp "$PROJECT_ICON" app/src/main/res/drawable-nodpi/tunacan_icon.png
             echo "HTML projesinin ikonu kullanılıyor: $PROJECT_ICON"
           else
