@@ -108,6 +108,6 @@ jobs:
           mv app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/$SAFE_NAME.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: TunaCan-Generated-APK
+          name: ${{ github.event.inputs.app_name || 'TunaCan' }}
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
