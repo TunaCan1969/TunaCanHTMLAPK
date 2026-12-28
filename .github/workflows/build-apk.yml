@@ -84,6 +84,42 @@ jobs:
           cat > app/src/main/res/values/app_name.xml <<EOF
           <resources><string name="app_name">$NAME_ESCAPED</string></resources>
           EOF
+      - name: Give each generated app a unique Android package ID
+        env:
+          INPUT_NAME: ${{ github.event.inputs.app_name || 'TunaCan' }}
+        run: |
+          python3 - <<'PY'
+          import os, re, unicodedata
+          from pathlib import Path
+          name = os.environ.get("INPUT_NAME", "TunaCan")
+          normalized = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+          slug = re.sub(r"[^a-z0-9]+", "_", normalized).strip("_") or "app"
+          package_id = "com.tunacan.apps." + slug
+          candidates = [Path("app/build.gradle"), Path("app/build.gradle.kts")]
+          gradle = next((p for p in candidates if p.is_file()), None)
+          if gradle is None:
+              raise SystemExit("app/build.gradle veya app/build.gradle.kts bulunamadı")
+          source = gradle.read_text()
+          patterns = [
+              r'applicationId\\s*=\\s*"[^"]+"',
+              r"applicationId\\s*=\\s*'[^']+'",
+              r'applicationId\\s+"[^"]+"',
+              r"applicationId\\s+'[^']+'",
+          ]
+          replacement = 'applicationId = "' + package_id + '"'
+          updated, count = re.subn(patterns[0], replacement, source, count=1)
+          if count == 0:
+              updated, count = re.subn(patterns[1], replacement, source, count=1)
+          if count == 0:
+              updated, count = re.subn(patterns[2], replacement, source, count=1)
+          if count == 0:
+              updated, count = re.subn(patterns[3], replacement, source, count=1)
+          if count == 0:
+              raise SystemExit("Gradle dosyasında applicationId bulunamadı; güvenli biçimde durduruldu.")
+          gradle.write_text(updated)
+          print(f"Uygulama adı: {name}")
+          print(f"Benzersiz paket kimliği: {package_id}")
+          PY
       - name: Install missing Android SDK packages
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
