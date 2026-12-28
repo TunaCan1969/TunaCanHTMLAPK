@@ -101,10 +101,10 @@ jobs:
               raise SystemExit("app/build.gradle veya app/build.gradle.kts bulunamadı")
           source = gradle.read_text()
           patterns = [
-              r'applicationId\\s*=\\s*"[^"]+"',
-              r"applicationId\\s*=\\s*'[^']+'",
-              r'applicationId\\s+"[^"]+"',
-              r"applicationId\\s+'[^']+'",
+              r'applicationId\s*=\s*"[^"]+"',
+              r"applicationId\s*=\s*'[^']+'",
+              r'applicationId\s+"[^"]+"',
+              r"applicationId\s+'[^']+'",
           ]
           replacement = 'applicationId = "' + package_id + '"'
           updated, count = re.subn(patterns[0], replacement, source, count=1)
