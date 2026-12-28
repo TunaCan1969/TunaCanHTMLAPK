@@ -57,6 +57,18 @@ jobs:
           ROOT="$(dirname "$INDEX")"
           rm -rf app/src/main/assets/*
           cp -a "$ROOT"/. app/src/main/assets/
+          # Prefer the HTML project's own PNG icon; keep builder icon only as fallback.
+          PROJECT_ICON=""
+          for candidate in icon.png app_icon.png tunacan_icon.png icon-512.png icon-192.png favicon.png; do
+            FOUND="$(find "$ROOT" -type f -iname "$candidate" | head -n 1)"
+            if [ -n "$FOUND" ]; then PROJECT_ICON="$FOUND"; break; fi
+          done
+          if [ -n "$PROJECT_ICON" ]; then
+            cp "$PROJECT_ICON" app/src/main/res/drawable-nodpi/tunacan_icon.png
+            echo "HTML projesinin ikonu kullanılıyor: $PROJECT_ICON"
+          else
+            echo "Projede tanınan PNG ikon bulunamadı; varsayılan TunaCan ikonu kullanılacak."
+          fi
           NAME_ESCAPED=$(printf '%s' "$INPUT_NAME" | sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g')
           cat > app/src/main/res/values/app_name.xml <<EOF
           <resources><string name="app_name">$NAME_ESCAPED</string></resources>
