@@ -80,7 +80,21 @@ public class MainActivity extends Activity {
     }catch(Exception ex){runOnUiThread(()->status.setText("Token güvenli kaydedilemedi: "+ex.getMessage()));}
   }
   void say(String s){runOnUiThread(()->status.setText(s));}
-  public void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==PICK&&c==RESULT_OK&&d!=null){selected=d.getData();say("ZIP seçildi: "+selected.getLastPathSegment());}}
+  String detectProjectName(Uri uri){
+    try(InputStream raw=getContentResolver().openInputStream(uri); java.util.zip.ZipInputStream zis=new java.util.zip.ZipInputStream(raw)){
+      java.util.zip.ZipEntry entry;
+      while((entry=zis.getNextEntry())!=null){
+        if(!entry.isDirectory() && entry.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".html")){
+          String file=entry.getName().substring(entry.getName().lastIndexOf('/')+1);
+          String name=file.replaceFirst("(?i)\\\\.html$","");
+          if(name.equalsIgnoreCase("index")) return "";
+          return name.replace('_',' ').replace('-',' ').trim();
+        }
+      }
+    }catch(Exception ignored){}
+    return "";
+  }
+  public void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==PICK&&c==RESULT_OK&&d!=null){selected=d.getData();String detected=detectProjectName(selected);if(!detected.isEmpty()){appName.setText(detected);say("ZIP seçildi. Uygulama adı otomatik alındı: "+detected);}else say("ZIP seçildi: "+selected.getLastPathSegment());}}
   String api(String path,String method,JSONObject body)throws Exception{
     URL u=new URL("https://api.github.com"+path); HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setRequestMethod(method);c.setRequestProperty("Authorization","Bearer "+token.getText().toString().trim());c.setRequestProperty("Accept","application/vnd.github+json");c.setRequestProperty("X-GitHub-Api-Version","2022-11-28");
     if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}}
