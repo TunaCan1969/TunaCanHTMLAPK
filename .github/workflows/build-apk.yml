@@ -94,12 +94,12 @@ jobs:
           if not manifest.is_file():
               raise SystemExit("AndroidManifest.xml bulunamadı")
           xml = manifest.read_text()
-          match = re.search(r"<application\\b[^>]*", xml)
+          match = re.search(r"<application\b[^>]*", xml)
           if not match:
               raise SystemExit("Manifest içinde application etiketi bulunamadı")
           tag = match.group(0)
           for attr, value in (("android:label", "@string/app_name"), ("android:icon", "@drawable/tunacan_icon")):
-              pattern = re.escape(attr) + r'\\s*=\\s*"[^"]*"'
+              pattern = re.escape(attr) + r'\s*=\s*"[^"]*"'
               if re.search(pattern, tag):
                   tag = re.sub(pattern, attr + '="' + value + '"', tag, count=1)
               else:
