@@ -10,6 +10,14 @@ import java.io.*;
 import java.net.*;
 import java.util.*;
 import org.json.*;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import java.security.KeyStore;
+import java.security.SecureRandom;
+import android.text.Editable;
+import android.text.TextWatcher;
 
 public class MainActivity extends Activity {
   EditText token, appName;
@@ -23,9 +31,53 @@ public class MainActivity extends Activity {
     TextView info=new TextView(this); info.setText("HTML/CSS/JS projenizi ZIP olarak seçin. GitHub erişim anahtarınızla gerçek APK derleyin."); info.setTextSize(15); root.addView(info);
     appName=new EditText(this); appName.setHint("Üretilecek uygulamanın adı"); appName.setText("TunaCan Uygulamam"); root.addView(appName);
     token=new EditText(this); token.setHint("GitHub token (repo + actions izinleri)"); token.setInputType(129); root.addView(token);
+    loadSavedToken();
+    token.addTextChangedListener(new TextWatcher(){ public void beforeTextChanged(CharSequence s,int st,int count,int after){} public void onTextChanged(CharSequence s,int st,int before,int count){} public void afterTextChanged(Editable e){ saveToken(e.toString()); }});
     Button pick=new Button(this); pick.setText("HTML PROJESİ ZIP SEÇ"); root.addView(pick); pick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("application/zip");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK);});
     Button go=new Button(this); go.setText("APK OLUŞTUR"); root.addView(go); go.setOnClickListener(v->{if(selected==null){say("Önce ZIP dosyası seçin.");return;} if(token.getText().toString().trim().isEmpty()){say("GitHub token gerekli.");return;} new Thread(()->build()).start();});
     status=new TextView(this); status.setText("Hazır."); status.setTextSize(14); root.addView(status); setContentView(root);
+  }
+  // Token is encrypted with an Android Keystore AES-GCM key and stored only on this device.
+  static final String KEY_ALIAS="TunaCanHtmlApkTokenKey";
+  void loadSavedToken(){
+    try{
+      android.content.SharedPreferences p=getSharedPreferences("secure_settings",MODE_PRIVATE);
+      String encoded=p.getString("github_token","");
+      if(encoded.isEmpty()) return;
+      byte[] all=android.util.Base64.decode(encoded,android.util.Base64.NO_WRAP);
+      byte[] iv=Arrays.copyOfRange(all,0,12);
+      byte[] data=Arrays.copyOfRange(all,12,all.length);
+      KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null);
+      SecretKey key=(SecretKey)ks.getKey(KEY_ALIAS,null);
+      Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+      cipher.init(Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,iv));
+      String plain=new String(cipher.doFinal(data),"UTF-8");
+      token.setText(plain);
+    }catch(Exception ex){
+      getSharedPreferences("secure_settings",MODE_PRIVATE).edit().remove("github_token").apply();
+    }
+  }
+  void saveToken(String value){
+    try{
+      android.content.SharedPreferences p=getSharedPreferences("secure_settings",MODE_PRIVATE);
+      if(value==null || value.trim().isEmpty()){p.edit().remove("github_token").apply();return;}
+      KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null);
+      SecretKey key=(SecretKey)ks.getKey(KEY_ALIAS,null);
+      if(key==null){
+        KeyGenerator kg=KeyGenerator.getInstance("AES","AndroidKeyStore");
+        android.security.keystore.KeyGenParameterSpec spec=new android.security.keystore.KeyGenParameterSpec.Builder(KEY_ALIAS,android.security.keystore.KeyProperties.PURPOSE_ENCRYPT|android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+          .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+          .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+          .setRandomizedEncryptionRequired(true).build();
+        kg.init(spec); key=kg.generateKey();
+      }
+      Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+      cipher.init(Cipher.ENCRYPT_MODE,key);
+      byte[] encrypted=cipher.doFinal(value.trim().getBytes("UTF-8"));
+      byte[] iv=cipher.getIV(), all=new byte[iv.length+encrypted.length];
+      System.arraycopy(iv,0,all,0,iv.length); System.arraycopy(encrypted,0,all,iv.length,encrypted.length);
+      p.edit().putString("github_token",android.util.Base64.encodeToString(all,android.util.Base64.NO_WRAP)).apply();
+    }catch(Exception ex){runOnUiThread(()->status.setText("Token güvenli kaydedilemedi: "+ex.getMessage()));}
   }
   void say(String s){runOnUiThread(()->status.setText(s));}
   public void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==PICK&&c==RESULT_OK&&d!=null){selected=d.getData();say("ZIP seçildi: "+selected.getLastPathSegment());}}
