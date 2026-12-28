@@ -99,7 +99,13 @@ jobs:
             echo "Gerekli Android SDK paketleri zaten kurulu; indirme atlandı."
           fi
       - name: Build APK
-        run: ./gradlew --no-daemon --build-cache --parallel assembleDebug
+        env:
+          INPUT_NAME: ${{ github.event.inputs.app_name || 'TunaCan HTML' }}
+        run: |
+          ./gradlew --no-daemon --build-cache --parallel assembleDebug
+          SAFE_NAME="$(printf '%s' "$INPUT_NAME" | sed 's/[\\/:*?"<>|]/_/g')"
+          test -n "$SAFE_NAME" || SAFE_NAME="TunaCan"
+          mv app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/$SAFE_NAME.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: TunaCan-Generated-APK
