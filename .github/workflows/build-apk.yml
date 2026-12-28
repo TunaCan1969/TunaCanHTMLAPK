@@ -86,6 +86,28 @@ jobs:
           cat > app/src/main/res/values/app_name.xml <<EOF
           <resources><string name="app_name">$NAME_ESCAPED</string></resources>
           EOF
+          # Make Android's launcher use the selected project's name and copied icon.
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          if not manifest.is_file():
+              raise SystemExit("AndroidManifest.xml bulunamadı")
+          xml = manifest.read_text()
+          match = re.search(r"<application\\b[^>]*", xml)
+          if not match:
+              raise SystemExit("Manifest içinde application etiketi bulunamadı")
+          tag = match.group(0)
+          for attr, value in (("android:label", "@string/app_name"), ("android:icon", "@drawable/tunacan_icon")):
+              pattern = re.escape(attr) + r'\\s*=\\s*"[^"]*"'
+              if re.search(pattern, tag):
+                  tag = re.sub(pattern, attr + '="' + value + '"', tag, count=1)
+              else:
+                  tag += ' ' + attr + '="' + value + '"'
+          xml = xml[:match.start()] + tag + xml[match.end():]
+          manifest.write_text(xml)
+          print("Android uygulama adı ve başlatıcı ikonu proje kaynaklarına bağlandı.")
+          PY
       - name: Give each generated app a unique Android package ID
         env:
           INPUT_NAME: ${{ github.event.inputs.app_name || 'TunaCan' }}
