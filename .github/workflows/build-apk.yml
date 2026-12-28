@@ -53,10 +53,21 @@ jobs:
           mkdir -p /tmp/html-project app/src/main/assets
           unzip -oq "$INPUT_ZIP" -d /tmp/html-project
           INDEX="$(find /tmp/html-project -type f -iname index.html | head -n 1)"
-          if [ -z "$INDEX" ]; then echo 'ZIP içinde index.html bulunamadı'; exit 1; fi
-          ROOT="$(dirname "$INDEX")"
+          if [ -n "$INDEX" ]; then
+            ROOT="$(dirname "$INDEX")"
+          else
+            # ZIP içinde index.html yoksa ilk gerçek HTML dosyasını otomatik giriş sayfası yap.
+            HTML="$(find /tmp/html-project -type f -iname '*.html' | head -n 1)"
+            if [ -z "$HTML" ]; then echo 'ZIP içinde .html dosyası bulunamadı'; exit 1; fi
+            ROOT="$(dirname "$HTML")"
+            echo "Giriş HTML dosyası otomatik index.html yapılacak: $HTML"
+          fi
           rm -rf app/src/main/assets/*
           cp -a "$ROOT"/. app/src/main/assets/
+          if [ ! -f app/src/main/assets/index.html ]; then
+            HTML_NAME="$(basename "$HTML")"
+            cp "app/src/main/assets/$HTML_NAME" app/src/main/assets/index.html
+          fi
           # Prefer the HTML project's own PNG icon; keep builder icon only as fallback.
           PROJECT_ICON=""
           for candidate in icon.png app_icon.png tunacan_icon.png icon-512.png icon-192.png favicon.png; do
