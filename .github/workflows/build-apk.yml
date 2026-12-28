@@ -27,7 +27,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
       - name: Restore Android project template
         run: |
           mkdir -p /tmp/android-template
