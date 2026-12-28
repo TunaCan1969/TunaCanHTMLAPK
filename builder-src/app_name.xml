@@ -1,1 +1,3 @@
-<resources><string name="app_name">TunaCan HTML</string></resources>
+<resources>
+    <string name="app_name">TunaCan HTML</string>
+</resources>
