@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
       while((entry=zis.getNextEntry())!=null){
         if(!entry.isDirectory() && entry.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".html")){
           String file=entry.getName().substring(entry.getName().lastIndexOf('/')+1);
-          String name=file.replaceFirst("(?i)\\\\.html$","");
+          String name=file.replaceFirst("(?i)\\.html$","");
           if(name.equalsIgnoreCase("index")) return "";
           return name.replace('_',' ').replace('-',' ').trim();
         }
