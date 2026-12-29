@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
         if(!entry.isDirectory() && entry.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".html")){
           String file=entry.getName().substring(entry.getName().lastIndexOf('/')+1);
           String name=file.replaceFirst("(?i)\\.html$","");
-          name=name.replaceFirst("(?i)[ _-]+v?\\\\d+(?:\\\\.\\\\d+){1,3}$","").trim();
+          name=name.replaceFirst("(?i)[ _-]+v?\\d+(?:\\.\\\\d+){1,3}$","").trim();
           if(!name.isEmpty() && !name.equalsIgnoreCase("index")) return name.replace('_',' ').replace('-',' ').trim();
         }
       }
