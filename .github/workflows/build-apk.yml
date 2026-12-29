@@ -37,6 +37,15 @@ jobs:
           ROOT="$(dirname "$SETTINGS")"
           cp -a "$ROOT"/. .
           chmod +x ./gradlew
+      - name: Inspect generated app template activity
+        if: github.event_name == 'push'
+        run: |
+          ACTIVITY="$(find app/src/main/java -type f -name 'MainActivity.java' | head -n 1)"
+          if [ -z "$ACTIVITY" ]; then echo 'MainActivity.java bulunamadı'; exit 1; fi
+          echo "TEMPLATE_ACTIVITY=$ACTIVITY"
+          sed -n '1,260p' "$ACTIVITY"
+          echo "----- APP GRADLE -----"
+          sed -n '1,220p' app/build.gradle
       - name: Apply TunaCan builder app sources
         if: github.event_name != 'workflow_dispatch'
         run: |
@@ -111,6 +120,7 @@ jobs:
       - name: Give each generated app a unique Android package ID
         env:
           INPUT_NAME: ${{ github.event.inputs.app_name || 'TunaCan' }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           python3 - <<'PY'
           import os, re, unicodedata
@@ -140,9 +150,16 @@ jobs:
               updated, count = re.subn(patterns[3], replacement, source, count=1)
           if count == 0:
               raise SystemExit("Gradle dosyasında applicationId bulunamadı; güvenli biçimde durduruldu.")
-          gradle.write_text(updated)
+          build_number = max(1, int(os.environ.get("BUILD_NUMBER", "1")))
+          kotlin_version, n = re.subn(r'\\bversionCode\\s*=\\s*\\d+', 'versionCode = ' + str(build_number), updated, count=1)
+          if not n:
+              kotlin_version, n = re.subn(r'\\bversionCode\\s+\\d+', 'versionCode ' + str(build_number), updated, count=1)
+          if not n:
+              raise SystemExit("Gradle içinde versionCode bulunamadı; güncelleme güvenliği için durduruldu.")
+          gradle.write_text(kotlin_version)
           print(f"Uygulama adı: {name}")
-          print(f"Benzersiz paket kimliği: {package_id}")
+          print(f"Sabit paket kimliği: {package_id}")
+          print(f"versionCode: {build_number}")
           PY
       - name: Install missing Android SDK packages
         run: |
@@ -166,6 +183,35 @@ jobs:
           SAFE_NAME="$(printf '%s' "$INPUT_NAME" | sed 's/[\\/:*?"<>|]/_/g')"
           test -n "$SAFE_NAME" || SAFE_NAME="TunaCan"
           mv app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/$SAFE_NAME.apk"
+      - name: Sign APK with persistent TunaCan key
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ANDROID_SIGNING_CONFIG: ${{ secrets.ANDROID_SIGNING_CONFIG }}
+        run: |
+          if [ -z "$ANDROID_SIGNING_CONFIG" ]; then
+            echo "::error::GitHub Actions secret ANDROID_SIGNING_CONFIG eklenmemiş. Sabit imza olmadan güncelleme APK'sı üretilemez."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os, base64, json
+          from pathlib import Path
+          config = json.loads(base64.b64decode(os.environ["ANDROID_SIGNING_CONFIG"]))
+          Path("/tmp/tunacan-release.jks").write_bytes(base64.b64decode(config["keystoreBase64"]))
+          Path("/tmp/tunacan-signing.env").write_text(
+              "ALIAS=" + config["keyAlias"] + "\\n" +
+              "STORE_PASS=" + config["storePassword"] + "\\n" +
+              "KEY_PASS=" + config["keyPassword"] + "\\n"
+          )
+          PY
+          source /tmp/tunacan-signing.env
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)"
+          test -n "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" sign --ks /tmp/tunacan-release.jks --ks-key-alias "$ALIAS" --ks-pass "pass:$STORE_PASS" --key-pass "pass:$KEY_PASS" --out /tmp/tunacan-signed.apk "$APK"
+          mv /tmp/tunacan-signed.apk "$APK"
+          "$APKSIGNER" verify --verbose "$APK"
+          echo "APK kalıcı TunaCan imza anahtarıyla imzalandı."
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ github.event.inputs.app_name || 'TunaCan' }}
