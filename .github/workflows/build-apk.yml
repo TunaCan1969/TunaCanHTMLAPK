@@ -37,6 +37,11 @@ jobs:
           ROOT="$(dirname "$SETTINGS")"
           cp -a "$ROOT"/. .
           chmod +x ./gradlew
+      - name: Validate generated app Android backup bridge
+        if: github.event_name == 'push'
+        run: |
+          cp builder-src/GeneratedMainActivity.java app/src/main/java/com/tunacan/htmlapk/MainActivity.java
+          ./gradlew --no-daemon compileDebugJavaWithJavac
       - name: Apply TunaCan builder app sources
         if: github.event_name != 'workflow_dispatch'
         run: |
