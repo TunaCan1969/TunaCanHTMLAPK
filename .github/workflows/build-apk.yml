@@ -37,15 +37,6 @@ jobs:
           ROOT="$(dirname "$SETTINGS")"
           cp -a "$ROOT"/. .
           chmod +x ./gradlew
-      - name: Inspect generated app template activity
-        if: github.event_name == 'push'
-        run: |
-          ACTIVITY="$(find app/src/main/java -type f -name 'MainActivity.java' | head -n 1)"
-          if [ -z "$ACTIVITY" ]; then echo 'MainActivity.java bulunamadı'; exit 1; fi
-          echo "TEMPLATE_ACTIVITY=$ACTIVITY"
-          sed -n '1,260p' "$ACTIVITY"
-          echo "----- APP GRADLE -----"
-          sed -n '1,220p' app/build.gradle
       - name: Apply TunaCan builder app sources
         if: github.event_name != 'workflow_dispatch'
         run: |
@@ -116,6 +107,28 @@ jobs:
           xml = xml[:match.start()] + tag + xml[match.end():]
           manifest.write_text(xml)
           print("Android uygulama adı ve başlatıcı ikonu proje kaynaklarına bağlandı.")
+          PY
+      - name: Add Android backup folder and file picker support
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p app/src/main/java/com/tunacan/htmlapk app/src/main/assets
+          cp builder-src/GeneratedMainActivity.java app/src/main/java/com/tunacan/htmlapk/MainActivity.java
+          cp builder-src/tunacan-android-backup.js app/src/main/assets/tunacan-android-backup.js
+          python3 - <<'PY'
+          from pathlib import Path
+          page = Path("app/src/main/assets/index.html")
+          if not page.is_file():
+              raise SystemExit("index.html bulunamadı; Android yedekleme bağlantısı eklenemedi.")
+          html = page.read_text(encoding="utf-8")
+          tag = '<script src="tunacan-android-backup.js"></script>'
+          if tag not in html:
+              if "</body>" in html.lower():
+                  import re
+                  html = re.sub(r"</body>", tag + "</body>", html, count=1, flags=re.I)
+              else:
+                  html += "\\n" + tag
+              page.write_text(html, encoding="utf-8")
+          print("Android klasör seçici, kalıcı klasör izni ve dosya seçici HTML uygulamasına bağlandı.")
           PY
       - name: Give each generated app a unique Android package ID
         env:
