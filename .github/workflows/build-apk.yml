@@ -151,9 +151,9 @@ jobs:
           if count == 0:
               raise SystemExit("Gradle dosyasında applicationId bulunamadı; güvenli biçimde durduruldu.")
           build_number = max(1, int(os.environ.get("BUILD_NUMBER", "1")))
-          kotlin_version, n = re.subn(r'\\bversionCode\\s*=\\s*\\d+', 'versionCode = ' + str(build_number), updated, count=1)
+          kotlin_version, n = re.subn(r'\bversionCode\s*=\s*\d+', 'versionCode = ' + str(build_number), updated, count=1)
           if not n:
-              kotlin_version, n = re.subn(r'\\bversionCode\\s+\\d+', 'versionCode ' + str(build_number), updated, count=1)
+              kotlin_version, n = re.subn(r'\bversionCode\s+\d+', 'versionCode ' + str(build_number), updated, count=1)
           if not n:
               raise SystemExit("Gradle içinde versionCode bulunamadı; güncelleme güvenliği için durduruldu.")
           gradle.write_text(kotlin_version)
@@ -198,9 +198,9 @@ jobs:
           config = json.loads(base64.b64decode(os.environ["ANDROID_SIGNING_CONFIG"]))
           Path("/tmp/tunacan-release.jks").write_bytes(base64.b64decode(config["keystoreBase64"]))
           Path("/tmp/tunacan-signing.env").write_text(
-              "ALIAS=" + config["keyAlias"] + "\\n" +
-              "STORE_PASS=" + config["storePassword"] + "\\n" +
-              "KEY_PASS=" + config["keyPassword"] + "\\n"
+              "ALIAS=" + config["keyAlias"] + "\n" +
+              "STORE_PASS=" + config["storePassword"] + "\n" +
+              "KEY_PASS=" + config["keyPassword"] + "\n"
           )
           PY
           source /tmp/tunacan-signing.env
